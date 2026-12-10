@@ -21,8 +21,11 @@ For OKE:
 
 The core update behavior lives in `src/modules/app.py`.
 
-- OCI Functions uses `src/entrypoint.py` through the existing `func.yaml`
-  entrypoint:
+- Code-only OCI Functions uses `entrypoint.handler` from
+  `function/entrypoint.py` in the deployment ZIP.
+
+- Image-based OCI Functions uses `src/entrypoint.py` through the existing
+  `func.yaml`.
 
     ```text
     /python/bin/fdk /function/src/entrypoint.py handler
@@ -161,7 +164,44 @@ flow rather than configured manually for every deployment.
 
 ### OCI Functions
 
-Use the existing `func.yaml` to build and deploy as an OCI Function.
+#### Code-only deployment
+
+Use Python 3.12 with pip to build a ZIP for a single-architecture OCI Functions
+application. Choose the argument that matches the application's shape.
+
+| OCI Functions application shape | Build command |
+| --- | --- |
+| `GENERIC_X86` | `python3.12 scripts/build_code_only.py x86_64` |
+| `GENERIC_ARM` | `python3.12 scripts/build_code_only.py aarch64` |
+
+The builder writes `tmp/tag-updater-<architecture>.zip`. It packages the
+handler and application under `function/` and Linux-compatible dependencies
+under `python/`. The managed runtime provides the Python FDK.
+[Oracle's Python archive requirements](https://docs.oracle.com/en-us/iaas/Content/Functions/Tasks/functions-codeonly-python.htm)
+
+1. Open the OCI Functions application in the Console. On the **Functions** tab,
+   select **Create from archive**.
+2. Upload the ZIP to Object Storage and select the object as the archive source.
+   Grant the Functions application resource principal read access to the
+   object. The bundled OCI SDK typically puts the ZIP above the Console's
+   25 MB limit for direct uploads.
+   [Oracle's archive limits and IAM policy](https://docs.oracle.com/en-us/iaas/Content/Functions/Tasks/functions-codeonly-about.htm)
+3. Select the Python 3.12 managed runtime (`python312.ol9`), enter
+   `entrypoint.handler` as the handler, and set memory to 256 MB. Create the
+   function, then apply the IAM and configuration below before invoking it.
+   [Oracle's creation instructions](https://docs.oracle.com/en-us/iaas/Content/Functions/Tasks/functions-codeonly-creating.htm)
+
+To migrate an image-based function, create a new code-only function, copy the
+function configuration, and update any dynamic group rules or schedules that
+reference the old function OCID. To update an existing code-only function,
+rebuild the ZIP and replace its archive in the Console.
+[Oracle's update instructions](https://docs.oracle.com/en-us/iaas/Content/Functions/Tasks/functions-codeonly-updating.htm)
+
+#### Image-based deployment
+
+Use the existing `func.yaml` to build and deploy an image-based OCI Function.
+
+#### IAM and configuration
 
 Function IAM policies:
 
